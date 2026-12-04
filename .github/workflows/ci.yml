@@ -53,4 +53,10 @@ jobs:
         run: mypy .
 
       - name: Pytest with coverage
-        run: pytest --cov=withings_bridge --cov-report=term-missing
+        env:
+          WITHINGS_CLIENT_ID: ci-test-client-id
+          WITHINGS_CLIENT_SECRET: ci-test-client-secret
+          WITHINGS_REDIRECT_URI: http://localhost:8080/callback
+          MQTT_HOST: localhost
+        run:
+          pytest --cov=withings_bridge --cov-report=term-missing
