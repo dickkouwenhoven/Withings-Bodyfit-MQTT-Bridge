@@ -1,0 +1,24 @@
+services:
+  withings-mqtt-bridge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PYTHON_VERSION: ${PYTHON_VERSION:-3.12}
+
+    container_name: withings-mqtt-bridge
+    restart: unless-stopped
+
+    env_file:
+      - .env
+
+    environment:
+      MQTT_HOST: ${MQTT_HOST:-mosquitto}
+
+    networks:
+      - ha-net
+
+networks:
+  ha-net:
+    external: true
+    name: ha-net
