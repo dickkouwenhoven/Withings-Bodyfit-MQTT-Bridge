@@ -29,8 +29,8 @@ A Python application that retrieves body measurement data from the Withings Heal
 Clone the repository:
 
 ```bash
-git clone <repository-url>
-cd withings-mqtt-bridge
+git clone https://github.com/dickkouwenhoven/Withings-Bodyfit-MQTT-Bridge.git
+cd Withings-Bodyfit-MQTT-Bridge
 ```
 
 Create and activate a virtual environment:
