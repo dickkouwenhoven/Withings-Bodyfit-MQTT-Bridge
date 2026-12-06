@@ -12,17 +12,17 @@ from pathlib import Path
 from aiohttp import ClientSession, ClientTimeout
 
 from .config import WithingsSettings, load_withings_settings
+from .paths import DATA_DIR
 
 logger = logging.getLogger(__name__)
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-AUTHORIZATION_CODE_FILE = PROJECT_ROOT / ".withings_authorization_code"
-TOKEN_FILE = PROJECT_ROOT / ".withings_tokens.json"
+AUTHORIZATION_CODE_FILE = DATA_DIR / ".withings_authorization_code"
+TOKEN_FILE = DATA_DIR / ".withings_tokens.json"
 
 
 def _write_token_file(token_data: dict[str, object]) -> None:
     """Write token data atomically with restrictive file permissions."""
+    TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
     temporary_file = TOKEN_FILE.with_suffix(".tmp")
 
     temporary_file.write_text(
