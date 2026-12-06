@@ -268,3 +268,13 @@ def test_load_withings_settings() -> None:
     assert settings.api_endpoint == "https://wbsapi.withings.net"
     assert settings.scope == "user.metrics"
     assert settings.token_file.name == ".withings_tokens.json"
+
+
+def test_token_file_uses_data_dir(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _prepare_environment(monkeypatch)
+
+    settings = load_withings_settings()
+
+    assert settings.token_file == DATA_DIR / ".withings_tokens.json"
