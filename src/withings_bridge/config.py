@@ -9,7 +9,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from ha_mqtt_sdk import MQTTSettings
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+from .paths import DATA_DIR, PROJECT_ROOT
 
 
 @dataclass(frozen=True, slots=True)
