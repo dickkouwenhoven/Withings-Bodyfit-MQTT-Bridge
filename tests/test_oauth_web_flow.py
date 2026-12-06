@@ -165,8 +165,8 @@ def test_module_entrypoint_keyboard_interrupt(
         interrupt_run_app,
     )
 
-    runpy.run_path(
-        str(Path(oauth_web_flow.__file__)),
+    runpy.run_module(
+        "withings_bridge.oauth_web_flow",
         run_name="__main__",
     )
 
