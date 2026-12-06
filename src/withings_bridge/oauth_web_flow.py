@@ -11,11 +11,12 @@ from urllib.parse import urlencode
 from aiohttp import web
 from dotenv import load_dotenv
 
+from .paths import DATA_DIR, PROJECT_ROOT
+
 logger = logging.getLogger(__name__)
 
 AUTHORIZATION_URL = "https://account.withings.com/oauth2_user/authorize2"
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-AUTHORIZATION_CODE_FILE = PROJECT_ROOT / ".withings_authorization_code"
+AUTHORIZATION_CODE_FILE = DATA_DIR / ".withings_authorization_code"
 
 
 def load_settings() -> tuple[str, str, str]:
