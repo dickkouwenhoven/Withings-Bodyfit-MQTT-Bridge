@@ -346,3 +346,12 @@ async def test_get_valid_access_token_invalid_token_file(
 
     with pytest.raises(RuntimeError, match="Invalid Withings token file"):
         await oauth_client.get_valid_access_token()
+
+
+def test_oauth_files_use_data_dir() -> None:
+    from withings_bridge.paths import DATA_DIR
+
+    assert oauth_client.AUTHORIZATION_CODE_FILE == (
+        DATA_DIR / ".withings_authorization_code"
+    )
+    assert oauth_client.TOKEN_FILE == DATA_DIR / ".withings_tokens.json"
