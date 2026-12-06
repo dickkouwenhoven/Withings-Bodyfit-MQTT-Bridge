@@ -115,7 +115,7 @@ def load_withings_settings() -> WithingsSettings:
             "https://wbsapi.withings.net",
         ),
         scope=_optional_env("WITHINGS_SCOPE", "user.metrics"),
-        token_file=PROJECT_ROOT / ".withings_tokens.json",
+        token_file=DATA_DIR / ".withings_tokens.json",
     )
 
 
