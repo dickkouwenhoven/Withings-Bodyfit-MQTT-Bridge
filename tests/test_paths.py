@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-
 PATHS_FILE = (
     Path(__file__).resolve().parents[1]
     / "src"
