@@ -1,7 +1,6 @@
 
 """Tests for shared application and data paths."""
 
-import os
 import runpy
 from pathlib import Path
 
