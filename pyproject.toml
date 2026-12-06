@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "withings-mqtt-bridge"
-version = "0.1.0rc1"
+version = "0.1.0rc2"
 description = "Withings Cloud API to Home Assistant MQTT bridge"
 requires-python = ">=3.12,<3.16"
 dependencies = [
