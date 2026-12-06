@@ -1,4 +1,3 @@
-
 """Tests for shared application and data paths."""
 
 import runpy
