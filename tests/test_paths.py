@@ -5,12 +5,7 @@ from pathlib import Path
 
 import pytest
 
-PATHS_FILE = (
-    Path(__file__).resolve().parents[1]
-    / "src"
-    / "withings_bridge"
-    / "paths.py"
-)
+PATHS_FILE = Path(__file__).resolve().parents[1] / "src" / "withings_bridge" / "paths.py"
 
 
 def test_data_dir_is_loaded_from_dotenv(
