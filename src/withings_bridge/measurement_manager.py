@@ -8,10 +8,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+from .paths import DATA_DIR
 
-SOURCE_FILE = PROJECT_ROOT / ".withings_measurements.json"
-OUTPUT_FILE = PROJECT_ROOT / ".withings_measurements_normalized.json"
+SOURCE_FILE = DATA_DIR / ".withings_measurements.json"
+OUTPUT_FILE = DATA_DIR / ".withings_measurements_normalized.json"
 
 
 # Withings measurement type: (description, display unit)
