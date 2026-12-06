@@ -252,7 +252,4 @@ async def test_callback_file_write_error(
 def test_authorization_code_file_uses_data_dir() -> None:
     from withings_bridge.paths import DATA_DIR
 
-    assert oauth_web_flow.AUTHORIZATION_CODE_FILE == (
-        DATA_DIR / ".withings_authorization_code"
-    )
-
+    assert oauth_web_flow.AUTHORIZATION_CODE_FILE == DATA_DIR / ".withings_authorization_code"
