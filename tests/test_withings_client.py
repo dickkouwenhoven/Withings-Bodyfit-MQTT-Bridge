@@ -5,6 +5,8 @@ import pytest
 
 import withings_bridge.withings_client as withings_client
 
+from withings_bridge.paths import DATA_DIR
+
 
 class FakeResponse:
     def __init__(
@@ -306,3 +308,10 @@ async def test_get_measurements_api_error_without_description(
         match="No error description supplied",
     ):
         await withings_client.get_measurements()
+
+
+def test_client_files_use_data_dir() -> None:
+    assert withings_client.TOKEN_FILE == DATA_DIR / ".withings_tokens.json"
+    assert withings_client.MEASUREMENTS_FILE == (
+        DATA_DIR / ".withings_measurements.json"
+    )
