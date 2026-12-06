@@ -1,3 +1,64 @@
+# .gitHub/workflows/release.yml
+#
+# Triggered when a version tag is pushed.
+#
+# Tag convention:
+#   v0.1.0a1   -> alpha pre-release
+#   v0.1.0b1   -> beta pre-release
+#   v0.1.0rc1  -> release candidate
+#   v0.1.0     -> final release
+#
+# Pipeline:
+#   1. Determine release type and target PyPI environment.
+#   2. Run lint, format, type checks and tests on Python 3.12-3.15.
+#   3. Extract release notes from CHANGELOG.md.
+#   4. Build and validate the Python distribution.
+#   5. Build and publish multi-architecture Docker images to GHCR.
+#   6. Publish the Python package using PyPI Trusted Publishing.
+#   7. Create the GitHub Release with release notes and artifacts.
+#
+# PyPI publishing uses OpenID Connect (OIDC).
+# No PyPI API tokens or GitHub secrets are required.
+#
+# Docker images:
+#   ghcr.io/dickkouwenhoven/withings-bodyfit-mqtt-bridge:<version>
+#   ghcr.io/dickkouwenhoven/withings-bodyfit-mqtt-bridge:<major>.<minor>
+#   ghcr.io/dickkouwenhoven/withings-bodyfit-mqtt-bridge:latest
+#
+# Multi-architecture:
+#   linux/amd64
+#   linux/arm64
+#
+# Required GitHub environments:
+#   pypi       - production PyPI
+#   test-pypi  - Test PyPI
+#
+# Required PyPI Trusted Publishers:
+#   Production:
+#     Owner:      dickkouwenhoven
+#     Repository: Withings-Bodyfit-MQTT-Bridge
+#     Workflow:   release.yml
+#     Environment: pypi
+#
+#   Test:
+#     Owner:      dickkouwenhoven
+#     Repository: Withings-Bodyfit-MQTT-Bridge
+#     Workflow:   release.yml
+#     Environment: test-pypi
+#
+# First GHCR publication:
+#   GitHub may initially create the package as private.
+#   Change its visibility to Public under GitHub -> Packages -> Package settings.
+#
+# Before creating a release:
+#   - Update the version in pyproject.toml.
+#   - Add a matching version section to CHANGELOG.md.
+#   - Ensure all CI checks pass.
+#
+# How to trigger:
+#   Pre-release: git tag v0.1.0a1 && git push origin v0.1.0a1
+#   Final:       git tag v0.1.0  && git push origin v0.1.0
+
 name: Release
 
 on:
@@ -6,37 +67,337 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: Create GitHub release
+
+  # ── 1. Determine release type ──────────────────────────────────────────────
+
+  prepare:
+    name: Prepare release
     runs-on: ubuntu-latest
+
+    outputs:
+      version: ${{ steps.parse.outputs.version }}
+      is_prerelease: ${{ steps.parse.outputs.is_prerelease }}
+      pypi_env: ${{ steps.parse.outputs.pypi_env }}
+      pypi_url: ${{ steps.parse.outputs.pypi_url }}
+
+    steps:
+      - name: Parse and validate tag
+        id: parse
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+
+          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(a[0-9]+|b[0-9]+|rc[0-9]+)?$ ]]; then
+            echo "ERROR: Invalid release tag: $TAG"
+            echo "Expected: vX.Y.Z, vX.Y.ZaN, vX.Y.ZbN or vX.Y.ZrcN"
+            exit 1
+          fi
+
+          VERSION="${TAG#v}"
+
+          if [[ "$VERSION" =~ (a|b|rc)[0-9]+$ ]]; then
+            IS_PRERELEASE="true"
+            PYPI_ENV="test-pypi"
+            PYPI_URL="https://test.pypi.org/project/withings-mqtt-bridge/"
+          else
+            IS_PRERELEASE="false"
+            PYPI_ENV="pypi"
+            PYPI_URL="https://pypi.org/project/withings-mqtt-bridge/"
+          fi
+
+          {
+            echo "version=$VERSION"
+            echo "is_prerelease=$IS_PRERELEASE"
+            echo "pypi_env=$PYPI_ENV"
+            echo "pypi_url=$PYPI_URL"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Tag:         $TAG"
+          echo "Version:     $VERSION"
+          echo "Pre-release: $IS_PRERELEASE"
+          echo "PyPI target: $PYPI_ENV"
+
+  # ── 2. Verify release ─────────────────────────────────────────────────────
+
+  verify:
+    name: Verify Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    needs: prepare
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version:
+          - "3.12"
+          - "3.13"
+          - "3.14"
+          - "3.15"
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
         with:
-          fetch-depth: 0
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Verify version matches tag
+        run: |
+          TAG_VERSION="${{ needs.prepare.outputs.version }}"
+
+          PROJECT_VERSION=$(python -c "
+          import tomllib
+          with open('pyproject.toml', 'rb') as f:
+              data = tomllib.load(f)
+          print(data['project']['version'])
+          ")
+
+          if [ "$TAG_VERSION" != "$PROJECT_VERSION" ]; then
+            echo "ERROR: Tag version $TAG_VERSION does not match pyproject.toml version $PROJECT_VERSION"
+            exit 1
+          fi
+
+          echo "Version check passed: $TAG_VERSION"
+
+      - name: Ruff lint
+        if: matrix.python-version == '3.12'
+        run: ruff check .
+
+      - name: Ruff format check
+        if: matrix.python-version == '3.12'
+        run: ruff format --check .
+
+      - name: Mypy
+        if: matrix.python-version == '3.12'
+        run: mypy .
+
+      - name: Pytest with coverage
+        env:
+          WITHINGS_CLIENT_ID: ci-test-client-id
+          WITHINGS_CLIENT_SECRET: ci-test-client-secret
+          WITHINGS_REDIRECT_URI: http://localhost:8080/callback
+          MQTT_HOST: localhost
+        run: |
+          pytest \
+            --cov=withings_bridge \
+            --cov-report=term-missing
+
+  # ── 3. Extract release notes ───────────────────────────────────────────────
+
+  changelog:
+    name: Extract changelog
+    runs-on: ubuntu-latest
+    needs:
+      - prepare
+      - verify
+
+    outputs:
+      release_notes: ${{ steps.extract.outputs.release_notes }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Extract release notes
+        id: extract
+        shell: bash
+        run: |
+          VERSION="${{ needs.prepare.outputs.version }}"
+
+          NOTES=$(awk -v version="$VERSION" '
+            index($0, "## [" version "]") == 1 { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md)
+
+          if [ -z "$NOTES" ]; then
+            echo "ERROR: No changelog entry found for version $VERSION"
+            echo "Add a section named: ## [$VERSION]"
+            exit 1
+          fi
+
+          echo "Release notes extracted for version $VERSION"
+
+          {
+            echo "release_notes<<RELEASE_NOTES_EOF"
+            echo "$NOTES"
+            echo "RELEASE_NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+  # ── 4. Build Python distribution ───────────────────────────────────────────
+
+  build:
+    name: Build Python distribution
+    runs-on: ubuntu-latest
+    needs: verify
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
 
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: pip
 
       - name: Install build tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install build
+          python -m pip install build twine
 
-      - name: Build distribution
+      - name: Build source distribution and wheel
         run: python -m build
 
-      - name: Create GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify distribution
+        run: python -m twine check dist/*
+
+      - name: Upload distribution artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+  # ── 5. Build and publish Docker image ─────────────────────────────────────
+
+  docker:
+    name: Publish Docker image
+    runs-on: ubuntu-latest
+    needs:
+      - prepare
+      - verify
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Compute image name and tags
+        id: meta
+        shell: bash
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            dist/* \
-            --title "${GITHUB_REF_NAME}" \
-            --generate-notes
+          IMAGE="ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
+          VERSION="${{ needs.prepare.outputs.version }}"
+
+          TAGS="$IMAGE:$VERSION"
+
+          if [ "${{ needs.prepare.outputs.is_prerelease }}" = "false" ]; then
+            MINOR_VERSION=$(echo "$VERSION" | cut -d. -f1-2)
+            TAGS="$TAGS"$'\n'"$IMAGE:$MINOR_VERSION"
+            TAGS="$TAGS"$'\n'"$IMAGE:latest"
+          fi
+
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "tags<<TAGS_EOF"
+            echo "$TAGS"
+            echo "TAGS_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Docker image: $IMAGE"
+          echo "Tags:"
+          echo "$TAGS"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push multi-architecture image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.description=Withings Cloud API to Home Assistant MQTT bridge
+
+  # ── 6. Publish package to PyPI ─────────────────────────────────────────────
+
+  publish:
+    name: Publish to ${{ needs.prepare.outputs.pypi_env }}
+    runs-on: ubuntu-latest
+    needs:
+      - prepare
+      - build
+      - docker
+
+    permissions:
+      id-token: write
+
+    environment:
+      name: ${{ needs.prepare.outputs.pypi_env }}
+      url: ${{ needs.prepare.outputs.pypi_url }}
+
+    steps:
+      - name: Download distribution artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to Test PyPI
+        if: needs.prepare.outputs.is_prerelease == 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+      - name: Publish to production PyPI
+        if: needs.prepare.outputs.is_prerelease == 'false'
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  # ── 7. Create GitHub Release ───────────────────────────────────────────────
+
+  release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs:
+      - prepare
+      - changelog
+      - publish
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download distribution artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "v${{ needs.prepare.outputs.version }}"
+          body: ${{ needs.changelog.outputs.release_notes }}
+          files: dist/*
+          draft: false
+          prerelease: ${{ needs.prepare.outputs.is_prerelease == 'true' }}
