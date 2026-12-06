@@ -4,6 +4,7 @@ from withings_bridge.config import (
     load_settings,
     load_withings_settings,
 )
+from withings_bridge.paths import DATA_DIR
 
 
 def test_load_settings() -> None:
