@@ -373,7 +373,7 @@ jobs:
         if: needs.prepare.outputs.is_prerelease == 'false'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          repository-url: https://pypi.org/legacy/
+          repository-url: https://upload.pypi.org/legacy/
           password: ${{ secrets.PYPI_API_TOKEN }}
 
   # ── 7. Create GitHub Release ───────────────────────────────────────────────
