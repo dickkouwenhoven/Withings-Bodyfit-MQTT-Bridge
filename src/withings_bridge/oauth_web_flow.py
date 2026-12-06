@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 import os
 import secrets
-from pathlib import Path
 from urllib.parse import urlencode
 
 from aiohttp import web
