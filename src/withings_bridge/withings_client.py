@@ -12,14 +12,14 @@ from aiohttp import ClientSession, ClientTimeout
 from dotenv import load_dotenv
 
 from .oauth_client import get_valid_access_token
+from .paths import DATA_DIR
 
 load_dotenv()
 
 Logger = logging.getLogger(__name__)
 
-PROJECT_ROOT = Path(os.getenv("WITHINGS_DATA_DIR") or Path.cwd())
-TOKEN_FILE = PROJECT_ROOT / ".withings_tokens.json"
-MEASUREMENTS_FILE = PROJECT_ROOT / ".withings_measurements.json"
+TOKEN_FILE = DATA_DIR / ".withings_tokens.json"
+MEASUREMENTS_FILE = DATA_DIR / ".withings_measurements.json"
 
 
 def load_api_endpoint() -> str:
