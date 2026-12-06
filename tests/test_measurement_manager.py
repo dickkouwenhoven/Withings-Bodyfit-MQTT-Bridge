@@ -5,8 +5,8 @@ from withings_bridge.measurement_manager import (
     parse_measurement_group,
     parse_response,
 )
-from withings_bridge import measurement_manager
 from withings_bridge.paths import DATA_DIR
+from withings_bridge import measurement_manager
 
 
 def test_normalize_weight() -> None:
