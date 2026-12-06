@@ -5,6 +5,8 @@ from withings_bridge.measurement_manager import (
     parse_measurement_group,
     parse_response,
 )
+from withings_bridge import measurement_manager
+from withings_bridge.paths import DATA_DIR
 
 
 def test_normalize_weight() -> None:
@@ -194,3 +196,12 @@ def test_normalize_measurement_rejects_non_finite_normalized_value() -> None:
                 "unit": 308,
             }
         )
+
+
+def test_measurement_files_use_data_dir() -> None:
+    assert measurement_manager.SOURCE_FILE == (
+        DATA_DIR / ".withings_measurements.json"
+    )
+    assert measurement_manager.OUTPUT_FILE == (
+        DATA_DIR / ".withings_measurements_normalized.json"
+    )
