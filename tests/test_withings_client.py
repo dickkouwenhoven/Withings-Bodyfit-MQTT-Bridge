@@ -4,7 +4,6 @@ from unittest.mock import AsyncMock
 import pytest
 
 import withings_bridge.withings_client as withings_client
-
 from withings_bridge.paths import DATA_DIR
 
 
