@@ -275,16 +275,12 @@ async def test_callback_handles_close_oserror(
     monkeypatch.setattr(
         oauth_web_flow.os,
         "fdopen",
-        lambda *args, **kwargs: (_ for _ in ()).throw(
-            OSError("Write failed")
-        ),
+        lambda *args, **kwargs: (_ for _ in ()).throw(OSError("Write failed")),
     )
     monkeypatch.setattr(
         oauth_web_flow.os,
         "close",
-        lambda *_args: (_ for _ in ()).throw(
-            OSError("Close failed")
-        ),
+        lambda *_args: (_ for _ in ()).throw(OSError("Close failed")),
     )
 
     captured_app: web.Application | None = None
