@@ -255,25 +255,62 @@ def test_authorization_code_file_uses_data_dir() -> None:
     assert oauth_web_flow.AUTHORIZATION_CODE_FILE == DATA_DIR / ".withings_authorization_code"
 
 
-def test_authorization_callback_close_error(
+@pytest.mark.asyncio
+async def test_callback_handles_close_oserror(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    authorization_file = tmp_path / ".withings_authorization_code"
     monkeypatch.setattr(
         oauth_web_flow,
         "AUTHORIZATION_CODE_FILE",
-        authorization_file,
+        tmp_path / ".withings_authorization_code",
+    )
+    monkeypatch.setenv("WITHINGS_CLIENT_ID", "test-client")
+    monkeypatch.setenv(
+        "WITHINGS_REDIRECT_URI",
+        "http://localhost:8080/callback",
+    )
+    monkeypatch.setenv("WITHINGS_SCOPE", "user.metrics")
+
+    monkeypatch.setattr(
+        oauth_web_flow.os,
+        "fdopen",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            OSError("Write failed")
+        ),
+    )
+    monkeypatch.setattr(
+        oauth_web_flow.os,
+        "close",
+        lambda *_args: (_ for _ in ()).throw(
+            OSError("Close failed")
+        ),
     )
 
-    def fail_write(*args: Any, **kwargs: Any) -> None:
-        raise OSError("Write failed")
+    captured_app: web.Application | None = None
 
-    def fail_close(file_descriptor: int) -> None:
-        raise OSError("Close failed")
+    def fake_run_app(app: web.Application, **kwargs: Any) -> None:
+        nonlocal captured_app
+        captured_app = app
 
-    monkeypatch.setattr(os, "fdopen", fail_write)
-    monkeypatch.setattr(os, "close", fail_close)
+    monkeypatch.setattr(oauth_web_flow.web, "run_app", fake_run_app)
+
+    oauth_web_flow.main()
+
+    assert captured_app is not None
+
+    callback = captured_app.router.routes()[0].handler
+
+    request = make_mocked_request(
+        "GET",
+        "/callback?state=test-state&code=test-code",
+    )
+
+    monkeypatch.setattr(
+        oauth_web_flow.secrets,
+        "token_urlsafe",
+        lambda *_args: "test-state",
+    )
 
     with pytest.raises(OSError, match="Write failed"):
-        oauth_web_flow.save_authorization_code("test-code")
+        await callback(request)
