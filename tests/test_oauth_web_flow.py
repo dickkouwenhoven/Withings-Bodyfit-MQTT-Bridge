@@ -295,7 +295,7 @@ async def test_callback_handles_close_oserror(
 
     assert captured_app is not None
 
-    callback = captured_app.router.routes()[0].handler
+    callback = next(iter(captured_app.router.routes())).handler
 
     request = make_mocked_request(
         "GET",
