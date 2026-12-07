@@ -291,6 +291,12 @@ async def test_callback_handles_close_oserror(
 
     monkeypatch.setattr(oauth_web_flow.web, "run_app", fake_run_app)
 
+    monkeypatch.setattr(
+        oauth_web_flow.secrets,
+        "token_urlsafe",
+        lambda *_args: "test-state",
+    )
+
     oauth_web_flow.main()
 
     assert captured_app is not None
