@@ -253,3 +253,27 @@ def test_authorization_code_file_uses_data_dir() -> None:
     from withings_bridge.paths import DATA_DIR
 
     assert oauth_web_flow.AUTHORIZATION_CODE_FILE == DATA_DIR / ".withings_authorization_code"
+
+
+def test_authorization_callback_close_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    authorization_file = tmp_path / ".withings_authorization_code"
+    monkeypatch.setattr(
+        oauth_web_flow,
+        "AUTHORIZATION_CODE_FILE",
+        authorization_file,
+    )
+
+    def fail_write(*args: Any, **kwargs: Any) -> None:
+        raise OSError("Write failed")
+
+    def fail_close(file_descriptor: int) -> None:
+        raise OSError("Close failed")
+
+    monkeypatch.setattr(os, "fdopen", fail_write)
+    monkeypatch.setattr(os, "close", fail_close)
+
+    with pytest.raises(OSError, match="Write failed"):
+        oauth_web_flow.save_authorization_code("test-code")
