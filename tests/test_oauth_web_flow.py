@@ -1,6 +1,7 @@
 import logging
 import os
 import runpy
+import secrets
 import stat
 from pathlib import Path
 from typing import Any
@@ -273,12 +274,13 @@ async def test_callback_handles_close_oserror(
     monkeypatch.setenv("WITHINGS_SCOPE", "user.metrics")
 
     monkeypatch.setattr(
-        oauth_web_flow.os,
+        os,
         "fdopen",
         lambda *args, **kwargs: (_ for _ in ()).throw(OSError("Write failed")),
     )
+
     monkeypatch.setattr(
-        oauth_web_flow.os,
+        os,
         "close",
         lambda *_args: (_ for _ in ()).throw(OSError("Close failed")),
     )
@@ -289,10 +291,10 @@ async def test_callback_handles_close_oserror(
         nonlocal captured_app
         captured_app = app
 
-    monkeypatch.setattr(oauth_web_flow.web, "run_app", fake_run_app)
+    monkeypatch.setattr(web, "run_app", fake_run_app)
 
     monkeypatch.setattr(
-        oauth_web_flow.secrets,
+        secrets,
         "token_urlsafe",
         lambda *_args: "test-state",
     )
@@ -309,7 +311,7 @@ async def test_callback_handles_close_oserror(
     )
 
     monkeypatch.setattr(
-        oauth_web_flow.secrets,
+        secrets,
         "token_urlsafe",
         lambda *_args: "test-state",
     )
